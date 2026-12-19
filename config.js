@@ -1,6 +1,6 @@
 /* QualiDesk configuration – edit this file to change limits, prices and the release stage. */
 window.ACAD_CONFIG = {
-  APP_VERSION: '5.2.1',
+  APP_VERSION: '5.2.2',
 
   // Stage 1 (web app): false = every feature unlocked, no limits, no footer.
   // Stage 2 (Play Store build): set to true to switch on billing, limits and the licence check.

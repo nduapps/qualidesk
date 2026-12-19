@@ -892,6 +892,29 @@
     }).filter((r) => r.name || r.department || r.level);
   }
 
+  /* ---------- restore a backup file (Backup page and the set-up screen) ---------- */
+  async function restoreBackup(f, password) {
+    if (!f) return false;
+    try {
+      const payload = JSON.parse(await f.text());
+      if (!['QualiDesk', 'AcadDesk'].includes(payload.app)) throw new Error(t('This is not a QualiDesk backup file.')); // AcadDesk = the earlier name
+      let data = payload.data;
+      if (payload.encrypted) {
+        if (!password) password = prompt(t('This backup is protected with a password. Enter it to restore:')) || '';
+        if (!password) return false;
+        data = JSON.parse(await decrypt(payload, password));
+      }
+      if (!confirm(t('Replace all data in the app with this backup from') + ' ' + new Date(payload.createdAt).toLocaleString() + '?')) return false;
+      await DB.importAll(data);
+      S = await DB.get('settings', 'main');
+      await DB.log('Backup restored', payload.createdAt);
+      toast(t('Backup restored'));
+      // reload so the restored settings are brought up to date and every screen starts fresh
+      location.hash = '#/'; setTimeout(() => location.reload(), 600);
+      return true;
+    } catch (err) { toast(err.name === 'OperationError' ? t('Wrong password.') : (err.message || String(err)), 5000); return false; }
+  }
+
   /* ---------- report format editor ---------- */
   async function formatEditor(params) {
     const f = (S.formats || []).find((x) => x.id === params[0]);
@@ -1253,20 +1276,7 @@
       };
       $('#bk-share').onclick = () => make('share');
       $('#bk-dl').onclick = () => make('download');
-      $('#rs-file').onchange = async (e) => {
-        const f = e.target.files[0]; if (!f) return;
-        try {
-          const payload = JSON.parse(await f.text());
-          if (!['QualiDesk', 'AcadDesk'].includes(payload.app)) throw new Error(t('This is not a QualiDesk backup file.')); // AcadDesk = the earlier name
-          let data = payload.data;
-          if (payload.encrypted) data = JSON.parse(await decrypt(payload, v('rs-pass')));
-          if (!confirm(t('Replace all data in the app with this backup from') + ' ' + new Date(payload.createdAt).toLocaleString() + '?')) return;
-          await DB.importAll(data);
-          S = await DB.get('settings', 'main');
-          await DB.log('Backup restored', payload.createdAt);
-          toast(t('Backup restored')); location.hash = '#/';
-        } catch (err) { toast(err.name === 'OperationError' ? t('Wrong password.') : (err.message || String(err)), 5000); }
-      };
+      $('#rs-file').onchange = (e) => restoreBackup(e.target.files[0], v('rs-pass'));
     },
     async log(el) {
       const entries = (await DB.all('log')).sort((a, b) => b.id - a.id).slice(0, 300);
@@ -1318,11 +1328,13 @@
     let body = '';
     if (step === 0) {
       body = '<h1>' + t('Welcome to QualiDesk') + '</h1><p>' + t('Your personal quality assurance desk: reports from the people who report to you, in your own formats, non-conformance forms (NCRs) and the QA report. Schools also get lecture timetables and exams. Everything stays on this device.') + '</p>' +
+        '<div class="card"><p class="small"><strong>' + t('Used QualiDesk (or AcadDesk) before?') + '</strong> ' + t('Restore your backup file to bring back all your data. You can skip the set-up.') + '</p>' +
+        '<label class="btn filebtn block">' + t('Restore from a backup file') + '<input type="file" class="wz-restore" accept=".json,application/json" hidden></label></div>' +
         '<h2>' + t('Choose a starting template') + '</h2><p class="small muted">' + t('It sets the words and class levels. You can change everything later.') + '</p>' +
         [['Schools, colleges and universities', (x) => ['university', 'school'].includes(x.sector || 'university')], ['Other organisations', (x) => !['university', 'school'].includes(x.sector || 'university')]].map(([title, test]) =>
           '<h2>' + t(title) + '</h2><div class="list">' + Object.keys(window.ACAD_STARTERS).filter((k) => test(window.ACAD_STARTERS[k])).map((k) => '<label class="radio card"><input type="radio" name="starter" value="' + k + '"' + (S.starter === k ? ' checked' : '') + '> ' + esc(window.ACAD_STARTERS[k].name) + '</label>').join('') + '</div>').join('') +
         '<p class="small muted">' + t('Schools and universities get lecture timetables, exams and missed-lecture reports. Other organisations get quality reports, NCRs and QA reports only. You can change this later under More › Optional modules.') + '</p>' +
-        '<label class="btn ghost filebtn block">' + t('Or restore from a backup file') + '<input type="file" id="wz-restore" accept=".json" hidden></label>';
+        '<label class="btn ghost filebtn block">' + t('Or restore from a backup file') + '<input type="file" class="wz-restore" accept=".json,application/json" hidden></label>';
     } else if (step === 1) {
       const i = S.institution;
       body = '<h1>' + t('Your institution') + '</h1>' + inp('wz-name', t('Institution name'), i.name, 'placeholder="' + t('e.g. Example University') + '"') + inp('wz-college', term('college') + ' ' + t('(optional)'), i.college, 'placeholder="' + t('e.g. College of Health Sciences') + '"') +
@@ -1351,7 +1363,7 @@
     main().innerHTML = '<div class="wizard">' + dots + body + '<div class="sticky">' + (step ? '<button class="btn ghost" id="wz-back">' + t('Back') + '</button>' : '<span></span>') + '<button class="btn" id="wz-next">' + (step === steps.length - 1 ? t('Finish') : t('Next')) + '</button></div></div>';
 
     const logo = $('#wz-logo'); if (logo) logo.onchange = async (e) => { const f = e.target.files[0]; if (f) { collectStep(1); S.institution.logo = await resizeImage(f, 400); await saveSettings(); setup(); } };
-    const rs = $('#wz-restore'); if (rs) rs.onchange = () => { location.hash = '#/settings/backup'; S.setupDone = true; saveSettings().then(() => { toast(t('Choose the file again on the Backup page.')); }); };
+    $$('.wz-restore').forEach((rs) => rs.onchange = (e) => { restoreBackup(e.target.files[0]); e.target.value = ''; });
     const back = $('#wz-back'); if (back) back.onclick = () => { collectStep(step); state.setupStep = step - 1; setup(); };
     $('#wz-next').onclick = async () => {
       if (step === 0) {
