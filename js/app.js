@@ -1320,25 +1320,43 @@
   }
 
   /* ---------- first-run set-up wizard ---------- */
+  // Welcome screen: occupation category, then the closest type of organisation (a starter) inside it
+  function wzCategory() { return state.wzCategory || ((S.setupDone || S.fromWorkspace) ? ((window.ACAD_STARTERS[S.starter] || {}).category) : null) || null; }
+  function wzStartersIn(cat) {
+    const edu = (k) => ['university', 'school'].includes(window.ACAD_STARTERS[k].sector);
+    return Object.keys(window.ACAD_STARTERS).filter((k) => window.ACAD_STARTERS[k].category === cat)
+      .sort((a, b) => (edu(b) - edu(a)) || ((a === 'blank') - (b === 'blank')));
+  }
+  function wzRenderTypes() {
+    const box = $('#wz-types'); if (!box) return;
+    const cat = wzCategory();
+    if (!cat) { box.innerHTML = ''; return; }
+    const list = wzStartersIn(cat);
+    const chosen = (state.wzStarter && list.includes(state.wzStarter)) ? state.wzStarter : ((S.setupDone || S.fromWorkspace) && list.includes(S.starter)) ? S.starter : (list.length === 1 ? list[0] : null);
+    box.innerHTML = '<h2>' + t(list.length === 1 ? 'Your organisation' : 'Closest type of organisation') + '</h2><div class="list">' +
+      list.map((k) => '<label class="radio card"><input type="radio" name="starter" value="' + k + '"' + (k === chosen ? ' checked' : '') + '> ' + esc(t(window.ACAD_STARTERS[k].name)) +
+        (['university', 'school'].includes(window.ACAD_STARTERS[k].sector) ? ' <span class="chip chip-grey small">' + t('timetables and exams included') + '</span>' : '') + '</label>').join('') + '</div>';
+  }
+
   async function setup() {
     $('#nav').hidden = true;
     const step = state.setupStep || 0;
-    const steps = ['Welcome', 'Institution', 'Regional settings', 'Departments and classes', 'Quality assurance'];
+    const steps = ['Welcome', 'Organisation', 'Regional settings', 'Departments and units', 'Quality assurance'];
     const dots = '<div class="steps">' + steps.map((s, i) => '<span class="' + (i === step ? 'on' : i < step ? 'done' : '') + '"></span>').join('') + '</div>';
     let body = '';
     if (step === 0) {
-      body = '<h1>' + t('Welcome to QualiDesk') + '</h1><p>' + t('Your personal quality assurance desk: reports from the people who report to you, in your own formats, non-conformance forms (NCRs) and the QA report. Schools also get lecture timetables and exams. Everything stays on this device.') + '</p>' +
+      body = '<h1>' + t('Welcome to QualiDesk') + '</h1><p>' + t('Your personal quality assurance desk: reports from the people who report to you, in your own formats, non-conformance forms (NCRs) and the QA report. For any organisation – schools, hospitals, factories, banks, hotels, government offices and more. Everything stays on this device.') + '</p>' +
         '<div class="card"><p class="small"><strong>' + t('Used QualiDesk (or AcadDesk) before?') + '</strong> ' + t('Restore your backup file to bring back all your data. You can skip the set-up.') + '</p>' +
         '<label class="btn filebtn block">' + t('Restore from a backup file') + '<input type="file" class="wz-restore" accept=".json,application/json" hidden></label></div>' +
-        '<h2>' + t('Choose a starting template') + '</h2><p class="small muted">' + t('It sets the words and class levels. You can change everything later.') + '</p>' +
-        [['Schools, colleges and universities', (x) => ['university', 'school'].includes(x.sector || 'university')], ['Other organisations', (x) => !['university', 'school'].includes(x.sector || 'university')]].map(([title, test]) =>
-          '<h2>' + t(title) + '</h2><div class="list">' + Object.keys(window.ACAD_STARTERS).filter((k) => test(window.ACAD_STARTERS[k])).map((k) => '<label class="radio card"><input type="radio" name="starter" value="' + k + '"' + (S.starter === k ? ' checked' : '') + '> ' + esc(window.ACAD_STARTERS[k].name) + '</label>').join('') + '</div>').join('') +
-        '<p class="small muted">' + t('Schools and universities get lecture timetables, exams and missed-lecture reports. Other organisations get quality reports, NCRs and QA reports only. You can change this later under More › Optional modules.') + '</p>' +
+        '<h2>' + t('What kind of work do you do?') + '</h2><p class="small muted">' + t('Quality assurance officers work in every field. Choose your area, then the closest type of organisation. It sets the words the app uses; you can change everything later.') + '</p>' +
+        '<div class="list" id="wz-cats">' + window.ACAD_CATEGORIES.map((c) => '<label class="radio card"><input type="radio" name="category" value="' + c.id + '"' + (wzCategory() === c.id ? ' checked' : '') + '> ' + esc(t(c.name)) + '</label>').join('') + '</div>' +
+        '<div id="wz-types"></div>' +
         '<label class="btn ghost filebtn block">' + t('Or restore from a backup file') + '<input type="file" class="wz-restore" accept=".json,application/json" hidden></label>';
     } else if (step === 1) {
       const i = S.institution;
-      body = '<h1>' + t('Your institution') + '</h1>' + inp('wz-name', t('Institution name'), i.name, 'placeholder="' + t('e.g. Example University') + '"') + inp('wz-college', term('college') + ' ' + t('(optional)'), i.college, 'placeholder="' + t('e.g. College of Health Sciences') + '"') +
-        inp('wz-faculty', term('faculty') + ' ' + t('(optional)'), i.faculty, 'placeholder="' + t('e.g. Faculty of Basic Clinical Sciences') + '"') +
+      const E = edu();
+      body = '<h1>' + t(E ? 'Your institution' : 'Your organisation') + '</h1>' + inp('wz-name', t(E ? 'Institution name' : 'Organisation name'), i.name, 'placeholder="' + t(E ? 'e.g. Example University' : 'e.g. Example Foods Ltd') + '"') + inp('wz-college', term('college') + ' ' + t('(optional)'), i.college, 'placeholder="' + t(E ? 'e.g. College of Health Sciences' : 'e.g. Head office or main site') + '"') +
+        inp('wz-faculty', term('faculty') + ' ' + t('(optional)'), i.faculty, 'placeholder="' + t(E ? 'e.g. Faculty of Basic Clinical Sciences' : 'e.g. Operations division') + '"') +
         inp('wz-oname', t('Your name (shown on forms)'), (S.officer || {}).name) + inp('wz-otitle', t('Your title'), (S.officer || {}).title) +
         '<label class="btn ghost filebtn block">' + (i.logo ? t('Change logo') : t('Add logo (optional)')) + '<input type="file" id="wz-logo" accept="image/*" hidden></label>' + (i.logo ? '<img class="logo" src="' + i.logo + '" alt="">' : '');
     } else if (step === 2) {
@@ -1349,10 +1367,11 @@
         '<fieldset><legend>' + t('Teaching days') + '</legend><div class="chips">' + U.DAYS.map((d, i) => '<label class="check"><input type="checkbox" data-wtd="' + i + '"' + (S.teachingDays.includes(i) ? ' checked' : '') + '> ' + U.titleCase(d).slice(0, 3) + '</label>').join('') + '</div></fieldset>' +
         inp('wz-cc', t('Country calling code for WhatsApp links (e.g. 234, 44, 1)'), S.callingCode || '', 'inputmode="numeric"');
     } else if (step === 3) {
-      body = '<h1>' + t('Departments and classes') + '</h1>' +
-        area('wz-dept', term('department') + 's / ' + t('programmes (one per line)'), S.departments.join('\n'), 5, t('e.g. MBBS, Anatomy, Physiology, Public Health')) +
-        area('wz-level', term('level') + 's ' + t('(one per line)'), S.levels.join('\n'), 4) +
-        area('wz-sites', t('Teaching sites (one per line, optional)'), S.sites.join('\n'), 3) +
+      const E3 = edu();
+      body = '<h1>' + t(E3 ? 'Departments and classes' : 'Departments and units') + '</h1>' +
+        area('wz-dept', term('department') + 's' + (E3 ? ' / ' + t('programmes') : '') + ' ' + t('(one per line)'), S.departments.join('\n'), 5, t(E3 ? 'e.g. MBBS, Anatomy, Physiology, Public Health' : 'e.g. Production, Maintenance, Stores, Sales')) +
+        area('wz-level', term('level') + 's ' + t('(one per line, optional)'), S.levels.join('\n'), 4) +
+        area('wz-sites', t(E3 ? 'Teaching sites (one per line, optional)' : 'Sites or locations (one per line, optional)'), S.sites.join('\n'), 3) +
         inp('wz-pend', t('Current posting / term end date (optional)'), S.postingEnd, 'type="date"');
     } else {
       body = '<h1>' + t('Quality assurance') + '</h1>' +
@@ -1365,9 +1384,16 @@
     const logo = $('#wz-logo'); if (logo) logo.onchange = async (e) => { const f = e.target.files[0]; if (f) { collectStep(1); S.institution.logo = await resizeImage(f, 400); await saveSettings(); setup(); } };
     $$('.wz-restore').forEach((rs) => rs.onchange = (e) => { restoreBackup(e.target.files[0]); e.target.value = ''; });
     const back = $('#wz-back'); if (back) back.onclick = () => { collectStep(step); state.setupStep = step - 1; setup(); };
+    if (step === 0) {
+      wzRenderTypes();
+      $$('input[name=category]').forEach((r) => r.onchange = () => { state.wzCategory = +r.value; wzRenderTypes(); const tb = $('#wz-types'); if (tb && tb.scrollIntoView) tb.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+    }
     $('#wz-next').onclick = async () => {
       if (step === 0) {
-        const k = ($('input[name=starter]:checked') || {}).value || 'medical';
+        if (!$('input[name=category]:checked')) { toast(t('Choose the kind of work you do.')); return; }
+        const picked = $('input[name=starter]:checked');
+        if (!picked) { toast(t('Choose the closest type of organisation.')); return; }
+        const k = picked.value; state.wzStarter = k;
         if (k !== S.starter && !S.setupDone) { const fresh = window.ACAD_DEFAULT_SETTINGS(k); fresh.institution = S.institution; S = fresh; }
         S.starter = k;
       } else collectStep(step);
