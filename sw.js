@@ -1,9 +1,9 @@
 /* QualiDesk service worker – keeps the app working offline.
  * Change VERSION on every release so phones pick up the update and show the refresh banner. */
-const VERSION = 'acaddesk-v5.3.0';
+const VERSION = 'acaddesk-v5.4.0';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'config.js', 'css/app.css',
-  'js/lang/en.js', 'js/util.js', 'js/db.js', 'js/parser.js', 'js/reports.js', 'js/ncr.js', 'js/qa.js', 'js/app.js', 'js/schedule.js', 'js/commands.js', 'js/schedule-ui.js', 'js/exam.js', 'js/exam-ui.js', 'js/phase4.js', 'js/zip.js', 'js/phase5.js',
+  'js/version.js', 'js/lang/en.js', 'js/util.js', 'js/db.js', 'js/parser.js', 'js/reports.js', 'js/ncr.js', 'js/qa.js', 'js/app.js', 'js/schedule.js', 'js/commands.js', 'js/schedule-ui.js', 'js/exam.js', 'js/exam-ui.js', 'js/phase4.js', 'js/zip.js', 'js/phase5.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'
 ];
 // Export tools are large, so they are cached the first time they are used (or in the background after install).
@@ -11,7 +11,8 @@ const LIBS = ['lib/xlsx.min.js', 'lib/jspdf.umd.min.js', 'lib/jspdf.plugin.autot
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSION).then(async (c) => {
-    await c.addAll(SHELL);
+    // 'reload' skips the browser's own cache, so an update never picks up old files
+    await c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' })));
     // fetch export tools in the background; failure (poor network) is fine – they load on first use
     LIBS.forEach((u) => c.add(u).catch(() => {}));
   }));
@@ -31,6 +32,11 @@ self.addEventListener('fetch', (e) => {
 
   // page loads (including WhatsApp "share to QualiDesk" with ?text=…): cached app shell first, works offline
   if (req.mode === 'navigate') {
+    // information pages (get.html, privacy.html, delete-data.html) are normal web pages, not the app
+    if (/\/(?!index\.html$)[^/]+\.html$/.test(url.pathname)) {
+      e.respondWith(fetch(req).catch(() => caches.match('index.html')));
+      return;
+    }
     e.respondWith(caches.match('index.html').then((r) => r || fetch(req)));
     return;
   }

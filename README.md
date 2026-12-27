@@ -14,6 +14,8 @@ Phase 1 includes: first-run set-up wizard, class rep register, editable report f
 
 `config.js` sets `PREMIUM_ENFORCED: false`, so there are no limits and no footer in Stage 1.
 
+Version 5.4.0 prepares the web launch: get.html (public page), privacy.html, delete-data.html, sitemap.xml, robots.txt, search titles and a link image. The version now lives in `js/version.js`, so updates never replace `config.js`. Delete all my data clears every workspace, not only the open one.
+
 Version 5.2.1 renames the app from AcadDesk to QualiDesk. Internal names (IndexedDB `acaddesk`, localStorage `acaddesk.*`, the service worker cache prefix) are unchanged so existing data is kept; backups made under the old name still restore.
 
 Version 5.2.0 makes QualiDesk a general quality assurance tool:
@@ -32,6 +34,7 @@ Version 5.1.0 adds two changes:
 index.html               app page, offline indicator, update banner
 manifest.webmanifest     install details and WhatsApp share target
 sw.js                    service worker (offline cache) – change VERSION on every release
+js/version.js            version number shown in the app
 config.js                release stage, free limits, starter templates, default settings
 css/app.css              styles (system fonts, light/dark)
 js/util.js               dates, times, text helpers
@@ -67,7 +70,7 @@ Initial load (without lib/) is about 220 KB. The export tools (1.2 MB) are cache
 
 ### Publishing an update
 
-Edit the files, change `VERSION` in `sw.js` (for example `acaddesk-v1.0.1`) and `APP_VERSION` in `config.js`, then upload. Open copies of the app show "New version available – tap to refresh".
+Edit the files, change `VERSION` in `sw.js` (for example `acaddesk-v1.0.1`) and the version in `js/version.js`, then upload. Open copies of the app show "New version available – tap to refresh".
 
 ## Sharing reports from WhatsApp
 

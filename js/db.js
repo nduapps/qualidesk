@@ -109,7 +109,22 @@
         if (data[s].length) await DB.putMany(s, data[s]);
       }
     },
-    async wipe() { for (const s of STORES) await DB.clear(s); }
+    async wipe() { for (const s of STORES) await DB.clear(s); },
+    // Remove every workspace and its names from this device (More > Privacy, data and about).
+    async destroyAll() {
+      const names = new Set(['acaddesk', DB_NAME]);
+      try { JSON.parse(localStorage.getItem('acaddesk.workspaces') || '[]').forEach((w) => { if (w.id !== 'default') names.add('acaddesk-' + w.id); }); } catch (e) { /* no list */ }
+      await DB.wipe();
+      (await open()).close(); dbp = null;
+      for (const n of names) {
+        await new Promise((resolve, reject) => {
+          const r = indexedDB.deleteDatabase(n);
+          r.onsuccess = resolve; r.onerror = () => reject(r.error);
+          r.onblocked = () => reject(new Error('Not everything could be deleted. Close other QualiDesk tabs and try again.'));
+        });
+      }
+      Object.keys(localStorage).filter((k) => k.startsWith('acaddesk.')).forEach((k) => localStorage.removeItem(k));
+    }
   };
 
   root.AcadDB = DB;

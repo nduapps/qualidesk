@@ -1283,12 +1283,14 @@
       el.innerHTML = '<ul class="list small">' + entries.map((e) => '<li><span class="muted">' + esc(new Date(e.ts).toLocaleString()) + '</span> – ' + esc(e.action) + (e.detail ? ': ' + esc(e.detail) : '') + '</li>').join('') + '</ul>';
     },
     async about(el) {
-      el.innerHTML = '<div class="card"><h2>' + t('Privacy') + '</h2><p>' + t('QualiDesk keeps all your data on this device only. Nothing is sent to the developer or any server. Files leave the device only when you share or download them.') + '</p>' +
-        '<p>' + t('Store only the personal details you need: class rep names and phone numbers, HOD contacts and lecturer names on reports.') + '</p></div>' +
-        '<div class="card"><h2>' + t('Delete all my data') + '</h2><p class="small">' + t('This removes everything from this device. Save a backup first if you may need it.') + '</p>' + inp('del-conf', t('Type DELETE to confirm'), '') + '<button class="btn danger block" id="delall">' + t('Delete all data') + '</button></div>' +
-        '<div class="card"><p class="small muted">QualiDesk ' + esc(CFG.APP_VERSION) + ' · ' + t('Stage 1 web app') + (CFG.PREMIUM_ENFORCED ? '' : ' · ' + t('all features unlocked')) + '</p>' +
+      const names = window.AcadPhase5 ? window.AcadPhase5.wsList().map((w) => w.name) : [];
+      el.innerHTML = '<div class="card"><h2>' + t('Privacy') + '</h2><p>' + t('QualiDesk keeps all your data on this device only. Your records are not sent to the developer or any server. Files leave the device only when you share or download them. If you use voice commands, your browser’s speech service (Google’s in Chrome) turns the speech into text.') + '</p>' +
+        '<p>' + t('Store only the personal details you need: class rep names and phone numbers, HOD contacts and lecturer names on reports.') + '</p>' +
+        '<p class="small"><a href="get.html">' + t('About QualiDesk') + '</a> · <a href="privacy.html">' + t('Privacy policy') + '</a> · <a href="mailto:handyapps.mid26@gmail.com?subject=QualiDesk">' + t('Email for help') + '</a></p></div>' +
+        '<div class="card"><h2>' + t('Delete all my data') + '</h2><p class="small">' + t('This removes everything from this device, in every workspace. Save a backup first if you may need it.') + '</p>' + (names.length > 1 ? '<p class="small strong">' + t('Workspaces that will be deleted') + ': ' + names.map(esc).join(', ') + '</p>' : '') + inp('del-conf', t('Type DELETE to confirm'), '') + '<button class="btn danger block" id="delall">' + t('Delete all data') + '</button></div>' +
+        '<div class="card"><p class="small muted">QualiDesk ' + esc(CFG.APP_VERSION) + (CFG.PREMIUM_ENFORCED ? '' : ' · ' + t('all features free')) + '</p>' +
         '<button class="btn ghost block" id="rewiz">' + t('Run the set-up wizard again') + '</button></div>';
-      $('#delall').onclick = async () => { if (v('del-conf') !== 'DELETE') { toast(t('Type DELETE to confirm.')); return; } await DB.wipe(); S = window.ACAD_DEFAULT_SETTINGS('medical'); await saveSettings(); location.hash = '#/setup'; location.reload(); };
+      $('#delall').onclick = async () => { if (v('del-conf') !== 'DELETE') { toast(t('Type DELETE to confirm.')); return; } try { await DB.destroyAll(); } catch (e) { toast(e.message || String(e), 5000); return; } location.hash = '#/setup'; location.reload(); };
       $('#rewiz').onclick = () => { state.setupStep = 1; location.hash = '#/setup'; };
     }
   };
