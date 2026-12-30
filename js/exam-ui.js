@@ -37,7 +37,7 @@
   async function exams() {
     const list = (await DB.all('exams')).sort((a, b) => (E.examDates(b)[0] || b.createdAt).localeCompare(E.examDates(a)[0] || a.createdAt));
     const plans = (await DB.all('seating')).sort((a, b) => (b.date || b.createdAt).localeCompare(a.date || a.createdAt));
-    main().innerHTML = '<h1>' + t('Exams') + '</h1>' +
+    main().innerHTML = ui.tabs('teaching', '#/exams') + '<h1>' + t('Exams') + '</h1>' +
       '<div class="card"><h2>' + t('Exam timetables') + '</h2>' +
       (list.length ? '<ul class="list">' + list.map((e) => { const d = E.examDates(e); return '<li><a href="#/exam/' + e.id + '"><div class="strong">' + esc(e.title) + '</div><div class="small muted">' + esc(d.length ? E.dateRangeText(e) : t('No dates yet')) + ' · ' + e.papers.length + ' ' + t('papers') + '</div></a></li>'; }).join('') + '</ul>' : '<p class="muted">' + t('None yet.') + '</p>') +
       '<div class="grid2"><button class="btn" id="newe">' + t('New exam timetable') + '</button><label class="btn ghost filebtn">' + t('Import (Word/Excel)') + '<input type="file" id="impe" accept=".docx,.xlsx,.xls,.csv" hidden></label></div></div>' +

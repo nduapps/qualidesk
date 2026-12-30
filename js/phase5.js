@@ -53,7 +53,7 @@
       if (!wsSave(l)) return;
       if ($('#ws-copy').checked) {
         const s = S();
-        const seed = { starter: s.starter, category: s.category, sector: s.sector, formats: s.formats, typeFormat: s.typeFormat, modules: Object.assign({}, s.modules, { contacts: false }), fromWorkspace: true, institution: Object.assign({}, s.institution, { faculty: name }), terms: s.terms, reporterTypes: s.reporterTypes, report: Object.assign({}, s.report), spelling: s.spelling, dateFormat: s.dateFormat, time24: s.time24, teachingDays: s.teachingDays, dayStart: s.dayStart, dayEnd: s.dayEnd, weekStart: s.weekStart, callingCode: s.callingCode, country: s.country, timeZone: s.timeZone, halls: s.halls, template: s.template, ncr: Object.assign({}, s.ncr, { seq: 0 }), escalation: s.escalation, reminderMessage: s.reminderMessage, officer: s.officer, templates: s.templates, accessibility: s.accessibility, voiceLocale: s.voiceLocale, premium: s.premium };
+        const seed = { starter: s.starter, category: s.category, sector: s.sector, formats: s.formats, typeFormat: s.typeFormat, modules: Object.assign({}, s.modules, { contacts: false }), fromWorkspace: true, workStyle: s.workStyle, checklists: s.checklists, inspectNcr: s.inspectNcr, institution: Object.assign({}, s.institution, { faculty: name }), terms: s.terms, reporterTypes: s.reporterTypes, report: Object.assign({}, s.report), spelling: s.spelling, dateFormat: s.dateFormat, time24: s.time24, teachingDays: s.teachingDays, dayStart: s.dayStart, dayEnd: s.dayEnd, weekStart: s.weekStart, callingCode: s.callingCode, country: s.country, timeZone: s.timeZone, halls: s.halls, template: s.template, ncr: Object.assign({}, s.ncr, { seq: 0 }), escalation: s.escalation, reminderMessage: s.reminderMessage, officer: s.officer, templates: s.templates, accessibility: s.accessibility, voiceLocale: s.voiceLocale, premium: s.premium };
         try { localStorage.setItem('acaddesk.seed.' + id, JSON.stringify(seed)); } catch (e) { /* too large: start blank */ }
       }
       wsSwitch(id);
@@ -398,7 +398,8 @@
     const s = S(); s.modules = s.modules || {}; s.contacts = s.contacts || { deadlineDay: 5, remindDay: 5, remindTime: '12:00' };
     const days = U.DAYS.map((d, i) => [i, U.titleCase(d)]);
     const opt = (id, v) => days.map(([i, l]) => '<option value="' + i + '"' + (i === v ? ' selected' : '') + '>' + l + '</option>').join('');
-    el.innerHTML = '<div class="card"><label class="check"><input type="checkbox" id="md-edu"' + (s.modules.education !== false ? ' checked' : '') + '> <strong>' + t('Teaching tools') + '</strong></label>' +
+    el.innerHTML = '<div class="list">' + ui.styleRadios('md-style') + '</div><p class="small muted">' + t('Changing this only shows or hides screens. Nothing is deleted.') + '</p>' +
+      '<div class="card"><label class="check"><input type="checkbox" id="md-edu"' + (s.modules.education !== false ? ' checked' : '') + '> <strong>' + t('Teaching tools') + '</strong></label>' +
       '<p class="small muted">' + t('Lecture timetables, exams and seating, missed-lecture reports and makeup classes. Switch off for a factory, hospital or any organisation that does not teach. Switching it off keeps their information.') + '</p></div>' +
       '<div class="card"><label class="check"><input type="checkbox" id="md-c"' + (s.modules.contacts ? ' checked' : '') + '> <strong>' + t('Class rep contact tools') + '</strong></label>' +
       '<p class="small muted">' + t('Reporting history and on-time rate for each class rep, a list of reps who have not reported by a set time each week with one-tap WhatsApp reminders, broadcast messages to all or some reps, and a handover pack for new reps. Off by default. Switching it off later keeps its information.') + '</p>' +
@@ -406,6 +407,7 @@
         '<label class="fld"><span>' + t('Show who has not reported from') + '</span><select id="md-rd">' + opt('rd', s.contacts.remindDay) + '</select></label>' +
         '<label class="fld"><span>' + t('at') + '</span><input type="time" id="md-rt" value="' + esc(s.contacts.remindTime || '12:00') + '"></label></div>' +
         '<a class="btn block" href="#/contacts">' + t('Open class rep contact tools') + '</a>' : '') + '</div>';
+    $$('input[name=md-style]').forEach((r) => r.onchange = async () => { s.workStyle = r.value; await ui.saveSettings(); await DB.log('How you work', r.value); A.ui.route(); toast(t('Saved')); });
     $('#md-edu').onchange = async (e) => { s.modules.education = e.target.checked; await ui.saveSettings(); await DB.log('Optional module', 'teaching tools ' + (e.target.checked ? 'on' : 'off')); location.reload(); };
     $('#md-c').onchange = async (e) => {
       if (e.target.checked && !gate('Class rep contact tools')) { e.target.checked = false; return; }
@@ -504,7 +506,7 @@
   A.addSettings('workspaces', 'Workspaces (faculties)', workspacesForm, 'institution');
   A.addSettings('templates2', 'Your own Word and Excel templates', templatesForm, 'schedule');
   A.addSettings('analytics', 'Trends and end-of-term report pack', analyticsForm, 'schedule');
-  A.addSettings('modules', 'Optional modules', modulesForm, 'backup');
+  A.addSettings('modules', 'How you work', modulesForm, 'backup');
   A.addSettings('plan', 'Plan', planForm, 'about');
   document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('#brand') && wsList().length > 1) location.hash = '#/settings/workspaces'; });
   window.AcadPhase5 = { premium, gate, fillXml, ncrValues, readReportTemplate, stats, wsList };

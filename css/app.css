@@ -162,3 +162,20 @@ a.bcl.done { color: var(--muted); }
 #brand { cursor: pointer; }
 .grouphead { list-style: none; padding: .6rem 0 .2rem; color: var(--muted, #555); border-bottom: 1px solid rgba(0,0,0,.1); }
 .radio input[type=radio], .check input[type=checkbox] { flex-shrink: 0; }
+
+/* Inspections (5.5) */
+.tabs a.tab { text-decoration: none; display: inline-flex; align-items: center; }
+.card.gap, .card + .btn.block { margin-top: .8rem; }
+.pick { display: flex; flex-direction: column; background: none; border: 0; padding: .2rem 0; font: inherit; color: var(--text); text-align: left; min-height: 44px; cursor: pointer; }
+.plain { text-decoration: none; color: inherit; align-items: center; min-height: 44px; }
+.sect { margin: 1rem 0 .5rem; }
+.q p { margin: 0 0 .6rem; }
+.q.todo { border-color: #e0b44c; background: var(--amber-bg); }
+.answers { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: .5rem; }
+.ans { min-height: 48px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
+.ans:focus-visible, .pick:focus-visible { outline: 3px solid #f5a623; outline-offset: 2px; }
+.ans-yes[aria-pressed=true] { background: #1e6b3a; border-color: #1e6b3a; color: #fff; }
+.ans-no[aria-pressed=true] { background: #b3261e; border-color: #b3261e; color: #fff; }
+.ans-na[aria-pressed=true] { background: #5d6b7a; border-color: #5d6b7a; color: #fff; }
+.sticky.even { grid-template-columns: 1fr 1fr; align-items: center; }
+.tally { font-weight: 600; text-align: center; }

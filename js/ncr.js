@@ -287,5 +287,5 @@
     return ncrs.length === 1 ? 'NCR ' + ncrs[0].ref.replace(/[\/\\:*?"<>|]+/g, '-') : 'NCR forms ' + ncrs.length;
   }
 
-  root.AcadNCR = { create, nextRef, targetFor, isOverdue, contactFor, summaryText, rowsFor, pdfBlob, docxBlob, fileBase, FIELD_KEYS };
+  root.AcadNCR = { drawHeader, create, nextRef, targetFor, isOverdue, contactFor, summaryText, rowsFor, pdfBlob, docxBlob, fileBase, FIELD_KEYS };
 })(typeof window !== 'undefined' ? window : globalThis);

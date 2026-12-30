@@ -22,8 +22,8 @@
   function currentWorkspace() { try { return localStorage.getItem('acaddesk.current') || 'default'; } catch (e) { return 'default'; } }
   const WS = currentWorkspace();
   const DB_NAME = WS === 'default' ? 'acaddesk' : 'acaddesk-' + WS;
-  const DB_VERSION = 4;
-  const STORES = ['settings', 'reps', 'weeks', 'lectures', 'ncrs', 'schedule', 'reports', 'log', 'postings', 'exams', 'seating', 'findings'];
+  const DB_VERSION = 5;
+  const STORES = ['settings', 'reps', 'weeks', 'lectures', 'ncrs', 'schedule', 'reports', 'log', 'postings', 'exams', 'seating', 'findings', 'inspections'];
   let dbp = null;
 
   function upgrade(db, old) {
@@ -55,6 +55,10 @@
       fd.createIndex('weekStart', 'weekStart');
       fd.createIndex('formatId', 'formatId');
     }
+    if (old < 5) {
+      // Version 5.5: inspections the officer does with a checklist
+      db.createObjectStore('inspections', { keyPath: 'id' });
+    }
   }
 
   function open() {
@@ -62,9 +66,11 @@
     dbp = new Promise((resolve, reject) => {
       const req = indexedDB.open(DB_NAME, DB_VERSION);
       req.onupgradeneeded = (e) => upgrade(req.result, e.oldVersion);
-      req.onsuccess = () => resolve(req.result);
+      // a newer version opening in another tab must not be held up by this one
+      req.onsuccess = () => { req.result.onversionchange = () => req.result.close(); resolve(req.result); };
       req.onerror = () => reject(req.error);
-      req.onblocked = () => reject(new Error('Please close other QualiDesk tabs and try again.'));
+      // during an update other tabs reload by themselves, so give them a moment before giving up
+      req.onblocked = () => setTimeout(() => reject(new Error('Please close other QualiDesk tabs and try again.')), 5000);
     });
     return dbp;
   }
@@ -103,8 +109,9 @@
       return out;
     },
     async importAll(data) {
+      if (!data || !Array.isArray(data.settings) || !data.settings.length) throw new Error('This backup file is not complete. Nothing was changed.');
       for (const s of STORES) {
-        if (!Array.isArray(data[s])) continue;
+        if (!Array.isArray(data[s])) data[s] = []; // backups made before a store existed hold nothing for it
         await DB.clear(s);
         if (data[s].length) await DB.putMany(s, data[s]);
       }

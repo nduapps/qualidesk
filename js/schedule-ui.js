@@ -46,7 +46,7 @@
   async function timetable() {
     const list = (await DB.all('postings')).sort((a, b) => b.startDate.localeCompare(a.startDate));
     const today = U.todayISO();
-    main().innerHTML = '<h1>' + t('Lecture schedules') + '</h1>' +
+    main().innerHTML = ui.tabs('teaching', '#/timetable') + '<h1>' + t('Lecture schedules') + '</h1>' +
       '<p class="small muted">' + t('Each posting has one faculty schedule (which department teaches when) and a schedule for every department (topics and lecturers).') + '</p>' +
       (list.length ? '<ul class="list">' + list.map((p) => {
         const end = SC.lastDate(p);

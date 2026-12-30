@@ -133,11 +133,25 @@
 
   /* ---------- layout & routing ---------- */
   const NAV = [
-    ['#/', 'Home', '⌂'], ['#/weekly', 'Weekly', '✓'], ['#/ncrs', 'NCRs', '!'], ['#/report', 'Report', '▦'], ['#/timetable', 'Lectures', '▤'], ['#/exams', 'Exams', '✎'], ['#/settings', 'More', '≡']
+    ['#/', 'Home', '⌂'], ['collect', '', '✓'], ['#/ncrs', 'NCRs', '!'], ['#/report', 'Report', '▦'], ['#/timetable', 'Teaching', '▤'], ['#/settings', 'More', '≡']
   ];
+  // How the officer works: 'reports' (people send them), 'inspections' (the officer does them) or 'both'
+  const STYLES = [['reports', 'People send me reports', 'They send them on WhatsApp and I paste them in.'], ['inspections', 'I inspect places myself', 'I answer a checklist and get a score.'], ['both', 'Both', '']];
+  function doesReports() { return S.workStyle !== 'inspections'; }
+  function doesInspections() { return S.workStyle === 'inspections' || S.workStyle === 'both'; }
+  function styleRadios(name) { return STYLES.map(([k, l, d]) => '<label class="radio card"><input type="radio" name="' + name + '" value="' + k + '"' + ((S.workStyle || 'reports') === k ? ' checked' : '') + '> <span>' + t(l) + (d ? '<br><span class="small muted">' + t(d) + '</span>' : '') + '</span></label>').join(''); }
+  // Tabs that join two screens under one button of the bottom menu
+  function tabs(group, active) {
+    if (group === 'collect' && !(doesReports() && doesInspections())) return '';
+    const list = group === 'collect' ? [['#/weekly', 'Reports'], ['#/inspections', 'Inspections']] : [['#/timetable', 'Lectures'], ['#/exams', 'Exams']];
+    return '<div class="tabs">' + list.map(([h, l]) => '<a class="tab' + (h === active ? ' active' : '') + '" href="' + h + '"' + (h === active ? ' aria-current="page"' : '') + '>' + t(l) + '</a>').join('') + '</div>';
+  }
 
   function renderNav(active) {
-    $('#nav').innerHTML = NAV.filter(([href]) => edu() || !['#/timetable', '#/exams'].includes(href)).map(([href, label, ico]) => '<a href="' + href + '" class="' + (active === href ? 'active' : '') + '"' + (active === href ? ' aria-current="page"' : '') + '><span class="ico" aria-hidden="true">' + ico + '</span><span>' + t(label) + '</span></a>').join('');
+    const collect = doesReports() ? '#/weekly' : '#/inspections';
+    if (active === '#/exams') active = '#/timetable';
+    if (active === '#/weekly' || active === '#/inspections') active = collect;
+    $('#nav').innerHTML = NAV.filter(([href]) => edu() || href !== '#/timetable').map((x) => (x[0] === 'collect' ? [collect, !doesInspections() ? 'Weekly' : doesReports() ? 'Checks' : 'Inspect', x[2]] : x)).map(([href, label, ico]) => '<a href="' + href + '" class="' + (active === href ? 'active' : '') + '"' + (active === href ? ' aria-current="page"' : '') + '><span class="ico" aria-hidden="true">' + ico + '</span><span>' + t(label) + '</span></a>').join('');
     $('#nav').hidden = !S.setupDone;
     const bh = window.AcadApp && window.AcadApp.hooks && window.AcadApp.hooks.brand;
     $('#brand').textContent = bh ? bh(S) : (S.institution.name ? 'QualiDesk · ' + S.institution.name : 'QualiDesk');
@@ -193,26 +207,32 @@
     const backupDue = !S.lastBackup || (Date.now() - new Date(S.lastBackup).getTime()) > 7 * 864e5;
     const pct = reps.length ? Math.round(accounted / reps.length * 100) : 0;
     const reminders = [];
-    if (counts.pending) reminders.push('<a href="#/weekly">' + counts.pending + ' ' + t(counts.pending === 1 ? 'class rep outstanding' : 'class reps outstanding') + '</a>');
+    if (doesReports() && counts.pending) reminders.push('<a href="#/weekly">' + counts.pending + ' ' + t(counts.pending === 1 ? 'class rep outstanding' : 'class reps outstanding') + '</a>');
     if (notShared.length) reminders.push('<a href="#/ncrs">' + notShared.length + ' ' + t(notShared.length === 1 ? 'NCR not yet shared with the HOD' : 'NCRs not yet shared with the HOD') + '</a>');
     if (overdue.length) reminders.push('<a href="#/ncrs">' + overdue.length + ' ' + t(overdue.length === 1 ? 'NCR overdue' : 'NCRs overdue') + '</a>');
     if (backupDue) reminders.push('<a href="#/settings/backup">' + t('Backup due – save a backup file') + '</a>');
-    if (!reps.length) reminders.push('<a href="#/register">' + t('Add your class reps to start') + '</a>');
+    if (doesReports() && !reps.length) reminders.push('<a href="#/register">' + t('Add your class reps to start') + '</a>');
     const hooks = (window.AcadApp && window.AcadApp.hooks) || {};
     if (hooks.reminders) { try { reminders.push(...await hooks.reminders()); } catch (e) { console.warn(e); } }
     const extraCard = hooks.homeCard ? await hooks.homeCard() : '';
 
+    const insCard = doesInspections() ? await window.AcadInspect.homeCard() : '';
+    // shown once to people who used QualiDesk before inspections were added
+    const offer = !S.workStyle ? '<div class="card"><h2>' + t('New: do your own inspections') + '</h2><p>' + t('Answer a ready-made checklist, get a score and raise NCRs for the problems.') + '</p><div class="grid2 tight"><button class="btn" id="ws-yes">' + t('Turn on') + '</button><button class="btn ghost" id="ws-no">' + t('No, thanks') + '</button></div><p class="small muted">' + t('You can change this later under More, How you work.') + '</p></div>' : '';
+
     main().innerHTML =
-      '<h1>' + t('This week') + '</h1>' +
-      '<div class="card"><div class="muted">' + esc(U.rangeLabel(wk, U.addDays(wk, 6))) + '</div>' +
+      '<h1>' + t(doesReports() ? 'This week' : 'Home') + '</h1>' + offer +
+      (!doesReports() ? insCard : '<div class="card"><div class="muted">' + esc(U.rangeLabel(wk, U.addDays(wk, 6))) + '</div>' +
       '<div class="big">' + accounted + ' ' + t('of') + ' ' + reps.length + ' <span class="muted small">' + t('class reps accounted for') + '</span></div>' +
       '<div class="bar" role="progressbar" aria-valuenow="' + pct + '" aria-valuemin="0" aria-valuemax="100"><span style="width:' + pct + '%"></span></div>' +
       '<div class="chips"><span class="chip chip-green">' + counts.nomissed + ' ' + t('no missed') + '</span><span class="chip chip-amber">' + counts.missed + ' ' + t('missed') + '</span><span class="chip chip-red">' + counts.notsubmitted + ' ' + t('not submitted') + '</span><span class="chip chip-grey">' + counts.pending + ' ' + t('pending') + '</span></div>' +
-      '<a class="btn block" href="#/weekly">' + t('Open weekly checklist') + '</a></div>' +
+      '<a class="btn block" href="#/weekly">' + t('Open weekly checklist') + '</a></div>' + insCard) +
       (reminders.length ? '<div class="card"><h2>' + t('Due') + '</h2><ul class="due">' + reminders.map((x) => '<li>' + x + '</li>').join('') + '</ul></div>' : '<div class="card"><p class="muted">' + t('Nothing due right now.') + '</p></div>') +
       '<div class="card"><h2>' + t('Non-conformance reports') + '</h2><div class="chips"><span class="chip chip-amber">' + open.length + ' ' + t('open') + '</span><span class="chip chip-red">' + overdue.length + ' ' + t('overdue') + '</span></div><a class="btn ghost block" href="#/ncrs">' + t('View NCRs') + '</a></div>' +
       extraCard +
-      '<div class="grid2"><a class="btn ghost" href="#/report">' + t(R.PERIOD_TITLE[R.periodOf(S)] + ' QA report') + '</a><a class="btn ghost" href="#/register">' + t('Class rep register') + '</a></div>';
+      '';
+    const chooseStyle = async (k) => { S.workStyle = k; await saveSettings(); await DB.log('How you work', k); renderNav('#/'); dashboard(); };
+    if (offer) { $('#ws-yes').onclick = () => chooseStyle('both'); $('#ws-no').onclick = () => chooseStyle('reports'); }
     $$('.rem-report').forEach((a) => a.onclick = () => { if (a.dataset.week) state.week = a.dataset.week; if (a.dataset.anchor) state.rpAnchor = a.dataset.anchor; });
   }
 
@@ -255,7 +275,7 @@
     }).join('');
 
     main().innerHTML =
-      '<h1>' + t('Weekly reports') + '</h1>' + weekPicker('wkdate', wk) +
+      tabs('collect', '#/weekly') + '<h1>' + t('Weekly reports') + '</h1>' + weekPicker('wkdate', wk) +
       '<div class="card"><div class="big">' + accounted + ' ' + t('of') + ' ' + reps.length + ' <span class="muted small">' + t('class reps accounted for') + '</span></div>' +
       '<div class="bar"><span style="width:' + (reps.length ? Math.round(accounted / reps.length * 100) : 0) + '%"></span></div></div>' +
 
@@ -526,7 +546,7 @@
     const f = state.ncrFilter;
     const list = all.filter((n) => f === 'all' || (f === 'open' && n.status !== 'Closed') || (f === 'overdue' && N.isOverdue(n)) || (f === 'notshared' && !n.sharedAt && n.status !== 'Closed') || (f === 'closed' && n.status === 'Closed'));
     const filters = [['open', 'Open & in progress'], ['notshared', 'Not shared'], ['overdue', 'Overdue'], ['closed', 'Closed'], ['all', 'All']];
-    main().innerHTML = '<div class="tabs"><a class="tab active" href="#/ncrs">' + t('NCRs') + '</a><a class="tab" href="#/makeups">' + t('Makeup classes') + '</a></div>' +
+    main().innerHTML = (edu() && doesReports() ? '<div class="tabs"><a class="tab active" href="#/ncrs">' + t('NCRs') + '</a><a class="tab" href="#/makeups">' + t('Makeup classes') + '</a></div>' : '') +
       '<h1>' + t('Non-conformance reports') + '</h1>' +
       '<div class="tabs">' + filters.map(([k, l]) => '<button class="tab' + (k === f ? ' active' : '') + '" data-f="' + k + '">' + t(l) + '</button>').join('') + '</div>' +
       (list.length ? '<div class="toolbar"><button class="btn small ghost" id="selallncr">' + t('Select all shown') + '</button><button class="btn small" id="pdfsel">' + t('PDF of selected') + '</button></div><ul class="list">' + list.map((n) => {
@@ -606,12 +626,13 @@
 
       '<div class="card"><h2>' + t('Send') + '</h2><p class="small muted">' + t('Goes to') + ': ' + esc([contact.title, contact.name].filter(Boolean).join(' ') || t('no contact set')) + (contact.phone ? ' · ' + esc(contact.phone) : '') + (contact.email ? ' · ' + esc(contact.email) : '') +
       ' (<a href="#/settings/hods">' + t('edit contacts') + '</a>)</p>' +
-      '<div class="grid2"><button class="btn" id="sharepdf">' + t('Share PDF') + '</button><button class="btn ghost" id="sharedocx">' + t('Share Word') + '</button>' +
-      '<a class="btn ghost" id="wamsg" target="_blank" rel="noopener" href="' + esc(waLink(contact.phone || '', N.summaryText(n, S))) + '">' + t('WhatsApp message') + '</a>' +
+      '<div class="grid2"><button class="btn" id="sharepdf">' + t('Share PDF') + '</button>' +
+      '<a class="btn ghost" id="wamsg" target="_blank" rel="noopener" href="' + esc(waLink(contact.phone || '', N.summaryText(n, S))) + '">' + t('WhatsApp message') + '</a></div>' +
+      '<details><summary class="small">' + t('More ways to send') + '</summary><div class="grid2"><button class="btn ghost" id="sharedocx">' + t('Share Word') + '</button>' +
       '<a class="btn ghost" id="mailmsg" href="' + esc(mailLink(contact.email, n.ref + ' – ' + S.ncr.title, N.summaryText(n, S))) + '">' + t('Email message') + '</a>' +
       '<button class="btn ghost" id="dlpdf">' + t('Download PDF') + '</button><button class="btn ghost" id="printpdf">' + t('Print') + '</button></div>' +
       '<p class="small muted">' + t('Tip: send the WhatsApp or email message, then share the PDF into the same chat or email.') + '</p>' +
-      (!n.sharedAt ? '<button class="btn small ghost" id="markshared">' + t('Mark as shared') + '</button>' : '') + '</div>' +
+      (!n.sharedAt ? '<button class="btn small ghost" id="markshared">' + t('Mark as shared') + '</button>' : '') + '</details></div>' +
 
       (N.isOverdue(n) && f.escalation < S.escalation.length - 1 ? '<div class="card warn"><p>' + t('This NCR passed its target date without closure.') + '</p><button class="btn" id="escalate">' + t('Escalate to') + ' ' + esc(S.escalation[f.escalation + 1].label) + '</button></div>' : '') +
 
@@ -678,11 +699,12 @@
     const lectures = (await DB.all('lectures')).filter((l) => l.date >= pr.from && l.date <= until);
     const findings = (await DB.all('findings')).filter((x) => x.date >= pr.from && x.date <= until).sort((a, b) => a.date.localeCompare(b.date));
     const ncrList = await DB.all('ncrs');
+    const inspections = window.AcadInspect.between(await DB.all('inspections'), pr.from, until);
     const schedule = edu() ? await scheduleRows(pr.from, until) : [];
     const formats = Q.formats(S);
     const lectureReps = reps.filter((r) => Q.formatOfRep(r, S) === 'lecture');
     const lectureMode = edu() && (lectures.length > 0 || lectureReps.some((r) => !r.archived));
-    const ctx = { settings: S, period, from: pr.from, to: pr.to, until, label: pr.label, id: pr.id, unit, lectures, reps: lectureReps, allReps: reps, weeks, ncrs: ncrList, schedule, findings, formats, lectureMode,
+    const ctx = { settings: S, period, from: pr.from, to: pr.to, until, label: pr.label, id: pr.id, unit, lectures, reps: lectureReps, allReps: reps, weeks, ncrs: ncrList, schedule, findings, formats, lectureMode, inspections,
       weekStart: weekIds[0] || pr.from, statuses: (weeks[weekIds[0]] || {}).statuses || {} };
     const key = pr.id + '|' + unit;
     if (!state.reportRows[key] || !state.reportRows[key].edited) state.reportRows[key] = lectureMode ? R.buildRows(ctx) : [];
@@ -706,7 +728,7 @@
       '<div class="card"><div class="grid2"><label class="fld"><span>' + t('Report to send') + '</span><select id="rp-period">' + opt(R.PERIODS.map((x) => [x, R.PERIOD_TITLE[x]]), period) + '</select></label>' +
       (period !== 'weekly' ? '<label class="fld"><span>' + t('One row per') + '</span><select id="rp-unit">' + opt([['day', 'Teaching day'], ['week', 'Week']], unit) + '</select></label>' : '') +
       (period === 'quarterly' || period === 'annual' ? '<label class="fld"><span>' + t('Year starts in') + '</span><select id="rp-ysm">' + opt(months, R.yearStartMonth(S)) + '</select></label>' : '') +
-      '</div><p class="small muted">' + t('Class reps still send their reports every week. This only changes how often you send the QA report and what it covers.') + '</p></div>' +
+      '</div></div>' +
       picker +
       (until < pr.to ? '<p class="small muted">' + t('Covers up to today') + ' (' + esc(fmt(until)) + '). ' + t('Rebuild later to add the remaining days.') + '</p>' : '') +
       (pending.length ? '<div class="card warn"><p><strong>' + pending.length + ' ' + t('class rep(s) still pending') + ':</strong> ' + esc(pending.map(repClass).join(', ')) + '</p><p class="small">' + t('Mark them as Not submitted or follow up before you send the report.') + '</p><a class="btn small" href="#/weekly">' + t('Open checklist') + '</a></div>' : '') +
@@ -724,10 +746,11 @@
           return '<li>' + esc(fmt(x.date)) + ' – ' + esc(Q.summary(x, f)) + (r ? ' <span class="muted">(' + esc(r.name || repClass(r)) + ')</span>' : '') + (n ? ' <a class="chip chip-amber" href="#/ncr/' + n.id + '">' + esc(n.ref) + ' · ' + esc(n.status) + '</a>' : '') + '</li>';
         }).join('') + '</ul>' : '<p class="muted small">' + t('Nothing reported in this period.') + '</p>') + '<p class="small muted">' + t('Listed on its own sheet in the Excel file.') + '</p></div>';
       }).join('') +
+      (doesInspections() || inspections.length ? '<div class="card"><h2>' + t('Inspections') + ' (' + inspections.length + ')</h2>' + (inspections.length ? '<ul class="list small">' + inspections.map((x) => '<li><a class="lecrow plain" href="#/inspect/' + x.id + '"><span class="grow">' + esc(fmt(x.date)) + ' – ' + esc(x.name) + ' <span class="muted">(' + esc(x.place) + ')</span></span>' + window.AcadInspect.pctChip(x.score) + '</a></li>').join('') + '</ul>' : '<p class="muted small">' + t('None in this period.') + '</p>') + '</div>' : '') +
       '<div class="grid2"><button class="btn" id="xlshare">' + t('Export and share Excel') + '</button><button class="btn ghost" id="xldl">' + t('Download Excel') + '</button></div>' +
-      '<button class="btn ghost block" id="rebuild">' + t('Rebuild sentences from saved data') + '</button>' +
+      (lectureMode ? '<button class="btn ghost block" id="rebuild">' + t('Rebuild sentences from saved data') + '</button>' : '') +
       '<div class="grid2"><a class="btn ghost" href="#/trends">' + t('Trends') + '</a><a class="btn ghost" href="#/pack">' + t('End-of-term pack') + '</a></div>' +
-      '<label class="check small"><input type="checkbox" id="xsheets"' + (S.report.extraSheets !== false ? ' checked' : '') + '> ' + t('Include extra sheets (missed lectures, coverage, summary)') + '</label>' +
+      (!doesReports() ? '' : '<label class="check small"><input type="checkbox" id="xsheets"' + (S.report.extraSheets !== false ? ' checked' : '') + '> ' + t('Include extra sheets (missed lectures, coverage, summary)') + '</label>') +
       (archive.length ? '<div class="card"><h2>' + t('Past reports') + '</h2><ul class="list">' + archive.map((x) => '<li class="lecrow"><div class="grow">' + esc(x.fileName) + '<div class="small muted">' + t('Generated') + ' ' + esc(new Date(x.generatedAt).toLocaleString()) + '</div></div><button class="btn small ghost" data-arch="' + esc(x.id) + '">' + t('Open') + '</button></li>').join('') + '</ul></div>' : '');
 
     if (period === 'weekly') bindWeekPicker('rpdate', report);
@@ -745,8 +768,8 @@
     const ys = $('#rp-ysm'); if (ys) ys.onchange = async (e) => { S.report.yearStartMonth = +e.target.value; await saveSettings(); report(); };
     $$('[data-gowk]').forEach((a) => a.onclick = () => { state.week = a.dataset.gowk; });
     $$('[data-rr]').forEach((el) => el.oninput = () => { rows[+el.dataset.rr][el.dataset.rk] = el.value; rows.edited = true; });
-    $('#rebuild').onclick = () => { delete state.reportRows[key]; report(); };
-    $('#xsheets').onchange = async (e) => { S.report.extraSheets = e.target.checked; await saveSettings(); };
+    if ($('#rebuild')) $('#rebuild').onclick = () => { delete state.reportRows[key]; report(); };
+    if ($('#xsheets')) $('#xsheets').onchange = async (e) => { S.report.extraSheets = e.target.checked; await saveSettings(); };
     const exportIt = async (mode) => {
       if (pending.length && !confirm(pending.length + ' ' + t('class rep(s) are still pending and will show as "No report received". Export anyway?'))) return;
       if (pendingWeeks.length && !confirm(pendingWeeks.length + ' ' + t('week(s) still have pending class reps. They will show as "No report received". Export anyway?'))) return;
@@ -968,11 +991,29 @@
   ];
 
   const EDU_ONLY = ['halls', 'schedule', 'template'];
+  // The More screen: everyday items first, the rest folded into groups
+  const MORE_TOP = ['hods', 'backup', 'modules'];
+  const MORE_GROUPS = [
+    ['Your organisation', ['institution', 'workspaces', 'terms', 'regional', 'lists', 'halls', 'rollover', 'schedule']],
+    ['Reports and NCRs', ['reporters', 'formats', 'template', 'ncr', 'escalation', 'aliases', 'templates2', 'reminders']],
+    ['App and privacy', ['lock', 'accessibility', 'plan', 'about']]
+  ];
   async function settings(params) {
     const sec = params[0];
     if (!sec) {
-      main().innerHTML = '<h1>' + t('More') + '</h1><a class="btn block" href="#/register">' + term('rep') + ' ' + t('register') + '</a>' +
-        '<ul class="list menu">' + SETTINGS_SECTIONS.filter(([k]) => edu() || !EDU_ONLY.includes(k)).map(([k, l]) => '<li><a href="#/settings/' + k + '">' + t(l) + '<span aria-hidden="true">›</span></a></li>').join('') + '</ul>' +
+      const label = {}; SETTINGS_SECTIONS.forEach(([k, l]) => { label[k] = l; });
+      const skip = new Set(['analytics', 'log']); // analytics is on the Report screen; the log is under Privacy, data and about
+      if (!edu()) EDU_ONLY.forEach((k) => skip.add(k));
+      if (!CFG.PREMIUM_ENFORCED) skip.add('plan');
+      if (!doesReports()) ['reporters', 'formats', 'template', 'aliases'].forEach((k) => skip.add(k));
+      if (!(await DB.all('schedule')).length) skip.add('schedule'); // replaced by the Teaching timetable
+      const li = (href, l) => '<li><a href="' + href + '">' + t(l) + '<span aria-hidden="true">›</span></a></li>';
+      const items = (keys) => keys.filter((k) => label[k] && !skip.has(k)).map((k) => li('#/settings/' + k, label[k])).join('');
+      const placed = new Set(MORE_TOP.concat(...MORE_GROUPS.map((g) => g[1])));
+      const rest = SETTINGS_SECTIONS.map(([k]) => k).filter((k) => !placed.has(k));
+      main().innerHTML = '<h1>' + t('More') + '</h1><div class="card"><ul class="list menu">' +
+        (doesReports() ? li('#/register', term('rep') + ' ' + t('register')) : '') + (doesInspections() ? li('#/inspect-new', 'Checklists') : '') + items(MORE_TOP) + '</ul></div>' +
+        MORE_GROUPS.map(([title, keys], i) => { const h = items(i === MORE_GROUPS.length - 1 ? keys.concat(rest) : keys); return h ? '<details class="card"><summary>' + t(title) + '</summary><ul class="list menu">' + h + '</ul></details>' : ''; }).join('') +
         '<p class="small muted center">QualiDesk ' + esc(CFG.APP_VERSION) + '</p>';
       return;
     }
@@ -1061,7 +1102,7 @@
       el.innerHTML = '<div class="card"><p class="small muted">' + t('Each report format is a numbered list of items. Reporters copy it, fill it in and send it on WhatsApp; you paste it in Weekly. For each format you decide whether a reported problem raises an NCR or is only logged.') + '</p>' +
         '<ul class="list">' + list.map((f) => '<li class="lecrow"><div class="grow"><div class="strong">' + esc(f.name) + '</div><div class="small muted">' + f.fields.length + ' ' + t('items') + ' · ' + t(f.action === 'ncr' ? 'Problems raise an NCR' : 'Logged only') + (users(f).length ? ' · ' + t('Used by') + ' ' + esc(users(f).join(', ')) : ' · ' + t('Not used by any type yet')) + '</div></div>' +
           '<a class="btn small ghost" href="' + (f.kind === 'lecture' ? '#/settings/template' : '#/format/' + f.id) + '">' + t('Edit') + '</a></li>').join('') + '</ul>' +
-        '<div class="grid2"><button class="btn" id="fm-add">' + t('Add a format') + '</button>' + (S.sector === 'university' || edu() ? '<button class="btn ghost" id="fm-uni">' + t('Add the university starter formats') + '</button>' : '<button class="btn ghost" id="fm-gen">' + t('Add a general quality report') + '</button>') + '</div></div>';
+        '<div class="grid2"><button class="btn" id="fm-add">' + t('Add a format') + '</button>' + (S.sector === 'university' || edu() ? '<button class="btn ghost" id="fm-uni">' + t('Add the university starter formats') + '</button>' : '<button class="btn ghost" id="fm-gen">' + t('Add the ready-made formats') + '</button>') + '</div></div>';
       $('#fm-add').onclick = async () => { const f = Q.newFormat(); S.formats = (S.formats || []).concat(f); await saveSettings(); location.hash = '#/format/' + f.id; };
       const addSet = async (set) => {
         const have = new Set((S.formats || []).map((x) => x.id));
@@ -1070,7 +1111,7 @@
         S.formats = (S.formats || []).concat(add); await done('formats added'); SETTINGS_FORMS.formats(el);
       };
       const u = $('#fm-uni'); if (u) u.onclick = () => addSet(Q.universityFormats());
-      const g = $('#fm-gen'); if (g) g.onclick = () => addSet([Q.generalFormat()]);
+      const g = $('#fm-gen'); if (g) g.onclick = () => addSet([Q.generalFormat()].concat(window.AcadChecklists.formatsFor(S.sector)));
     },
     async terms(el) {
       const keys = [['college', 'College'], ['faculty', 'Faculty'], ['department', 'Department'], ['level', 'Level'], ['studentId', 'Student ID'], ['posting', 'Posting'], ['hod', 'HOD']];
@@ -1288,7 +1329,7 @@
         '<p>' + t('Store only the personal details you need: class rep names and phone numbers, HOD contacts and lecturer names on reports.') + '</p>' +
         '<p class="small"><a href="get.html">' + t('About QualiDesk') + '</a> · <a href="privacy.html">' + t('Privacy policy') + '</a> · <a href="mailto:handyapps.mid26@gmail.com?subject=QualiDesk">' + t('Email for help') + '</a></p></div>' +
         '<div class="card"><h2>' + t('Delete all my data') + '</h2><p class="small">' + t('This removes everything from this device, in every workspace. Save a backup first if you may need it.') + '</p>' + (names.length > 1 ? '<p class="small strong">' + t('Workspaces that will be deleted') + ': ' + names.map(esc).join(', ') + '</p>' : '') + inp('del-conf', t('Type DELETE to confirm'), '') + '<button class="btn danger block" id="delall">' + t('Delete all data') + '</button></div>' +
-        '<div class="card"><p class="small muted">QualiDesk ' + esc(CFG.APP_VERSION) + (CFG.PREMIUM_ENFORCED ? '' : ' · ' + t('all features free')) + '</p>' +
+        '<div class="card"><p class="small muted">QualiDesk ' + esc(CFG.APP_VERSION) + (CFG.PREMIUM_ENFORCED ? '' : ' · ' + t('all features free')) + ' · <a href="#/settings/log">' + t('Activity log') + '</a></p>' +
         '<button class="btn ghost block" id="rewiz">' + t('Run the set-up wizard again') + '</button></div>';
       $('#delall').onclick = async () => { if (v('del-conf') !== 'DELETE') { toast(t('Type DELETE to confirm.')); return; } try { await DB.destroyAll(); } catch (e) { toast(e.message || String(e), 5000); return; } location.hash = '#/setup'; location.reload(); };
       $('#rewiz').onclick = () => { state.setupStep = 1; location.hash = '#/setup'; };
@@ -1347,13 +1388,12 @@
     const dots = '<div class="steps">' + steps.map((s, i) => '<span class="' + (i === step ? 'on' : i < step ? 'done' : '') + '"></span>').join('') + '</div>';
     let body = '';
     if (step === 0) {
-      body = '<h1>' + t('Welcome to QualiDesk') + '</h1><p>' + t('Your personal quality assurance desk: reports from the people who report to you, in your own formats, non-conformance forms (NCRs) and the QA report. For any organisation – schools, hospitals, factories, banks, hotels, government offices and more. Everything stays on this device.') + '</p>' +
+      body = '<h1>' + t('Welcome to QualiDesk') + '</h1><p>' + t('Collect reports or do your own inspections, raise NCRs and produce the QA report. Everything stays on this device.') + '</p>' +
         '<div class="card"><p class="small"><strong>' + t('Used QualiDesk (or AcadDesk) before?') + '</strong> ' + t('Restore your backup file to bring back all your data. You can skip the set-up.') + '</p>' +
         '<label class="btn filebtn block">' + t('Restore from a backup file') + '<input type="file" class="wz-restore" accept=".json,application/json" hidden></label></div>' +
-        '<h2>' + t('What kind of work do you do?') + '</h2><p class="small muted">' + t('Quality assurance officers work in every field. Choose your area, then the closest type of organisation. It sets the words the app uses; you can change everything later.') + '</p>' +
+        '<h2>' + t('What kind of work do you do?') + '</h2><p class="small muted">' + t('This sets the words the app uses. You can change everything later.') + '</p>' +
         '<div class="list" id="wz-cats">' + window.ACAD_CATEGORIES.map((c) => '<label class="radio card"><input type="radio" name="category" value="' + c.id + '"' + (wzCategory() === c.id ? ' checked' : '') + '> ' + esc(t(c.name)) + '</label>').join('') + '</div>' +
-        '<div id="wz-types"></div>' +
-        '<label class="btn ghost filebtn block">' + t('Or restore from a backup file') + '<input type="file" class="wz-restore" accept=".json,application/json" hidden></label>';
+        '<div id="wz-types"></div>';
     } else if (step === 1) {
       const i = S.institution;
       const E = edu();
@@ -1376,10 +1416,10 @@
         area('wz-sites', t(E3 ? 'Teaching sites (one per line, optional)' : 'Sites or locations (one per line, optional)'), S.sites.join('\n'), 3) +
         inp('wz-pend', t('Current posting / term end date (optional)'), S.postingEnd, 'type="date"');
     } else {
-      body = '<h1>' + t('Quality assurance') + '</h1>' +
+      body = '<h1>' + t('How will you use QualiDesk?') + '</h1><div class="list">' + styleRadios('wz-style') + '</div>' +
         area('wz-esc', t('Escalation ladder (one level per line, lowest first)'), S.escalation.map((e) => e.label).join('\n'), 3) +
         area('wz-alias', t('Name aliases (optional) – Full name = short forms'), S.aliases.map((a) => a.canonical + ' = ' + a.variants.join(', ')).join('\n'), 3, 'College of Health Sciences = CHS, Health Sciences') +
-        '<p class="small muted">' + t('Next, add your class reps and HOD contacts. You can do this any time from More.') + '</p>';
+        '';
     }
     main().innerHTML = '<div class="wizard">' + dots + body + '<div class="sticky">' + (step ? '<button class="btn ghost" id="wz-back">' + t('Back') + '</button>' : '<span></span>') + '<button class="btn" id="wz-next">' + (step === steps.length - 1 ? t('Finish') : t('Next')) + '</button></div></div>';
 
@@ -1401,7 +1441,7 @@
       } else collectStep(step);
       if (step === steps.length - 1) {
         S.setupDone = true; await saveSettings(); await DB.log('Set-up completed', S.starter);
-        toast(t('All set. Add your class reps next.')); location.hash = '#/register'; return;
+        if (doesReports()) { toast(t('All set. Add your class reps next.')); location.hash = '#/register'; } else { toast(t('All set. Choose a checklist to start.')); location.hash = '#/inspect-new'; } return;
       }
       await saveSettings(); state.setupStep = step + 1; setup();
     };
@@ -1412,6 +1452,7 @@
     if (step === 2) { S.dateFormat = v('wz-df'); S.time24 = v('wz-tf') === '24'; S.dayStart = v('wz-ds') || '08:00'; S.dayEnd = v('wz-de') || '17:00'; S.teachingDays = $$('[data-wtd]').filter((c) => c.checked).map((c) => +c.dataset.wtd); S.callingCode = U.digits(v('wz-cc')); }
     if (step === 3) { S.departments = lines(v('wz-dept')); S.levels = lines(v('wz-level')); S.sites = lines(v('wz-sites')); S.postingEnd = v('wz-pend'); }
     if (step === 4) {
+      const ws = $('input[name=wz-style]:checked'); S.workStyle = ws ? ws.value : 'reports';
       const labels = lines(v('wz-esc'));
       if (labels.length) S.escalation = labels.map((label, i) => Object.assign({ name: '', title: '', email: '', phone: '' }, S.escalation[i] || {}, { label, useHodDirectory: i === 0 }));
       S.aliases = lines(v('wz-alias')).map((l) => { const [c, rest] = l.split('='); return c && rest ? { canonical: c.trim(), variants: rest.split(',').map((x) => x.trim()).filter(Boolean) } : null; }).filter(Boolean);
@@ -1460,7 +1501,7 @@
   window.AcadApp = {
     start, _state: state, _settings: () => S,
     // shared helpers for the other screens (timetable)
-    ui: { t, term, $, $$, esc, toast, need, download, shareFile, fmt, lines, saveSettings, settings: () => S, readSheet, waLink, mailLink, route: () => route() },
+    ui: { t, term, $, $$, esc, toast, need, download, shareFile, tabs, styleRadios, fmt, lines, saveSettings, settings: () => S, readSheet, waLink, mailLink, route: () => route() },
     addRoute(name, fn, nav) { routes[name] = fn; if (nav) navOf[name] = nav; },
     addSettings(key, label, fn, beforeKey) {
       SETTINGS_FORMS[key] = fn;

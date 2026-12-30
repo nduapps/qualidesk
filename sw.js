@@ -1,9 +1,9 @@
 /* QualiDesk service worker – keeps the app working offline.
  * Change VERSION on every release so phones pick up the update and show the refresh banner. */
-const VERSION = 'acaddesk-v5.4.0';
+const VERSION = 'acaddesk-v5.5.0';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'config.js', 'css/app.css',
-  'js/version.js', 'js/lang/en.js', 'js/util.js', 'js/db.js', 'js/parser.js', 'js/reports.js', 'js/ncr.js', 'js/qa.js', 'js/app.js', 'js/schedule.js', 'js/commands.js', 'js/schedule-ui.js', 'js/exam.js', 'js/exam-ui.js', 'js/phase4.js', 'js/zip.js', 'js/phase5.js',
+  'js/version.js', 'js/lang/en.js', 'js/util.js', 'js/db.js', 'js/parser.js', 'js/reports.js', 'js/ncr.js', 'js/qa.js', 'js/app.js', 'js/schedule.js', 'js/commands.js', 'js/schedule-ui.js', 'js/exam.js', 'js/exam-ui.js', 'js/phase4.js', 'js/zip.js', 'js/phase5.js', 'js/checklists.js', 'js/inspect.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'
 ];
 // Export tools are large, so they are cached the first time they are used (or in the background after install).

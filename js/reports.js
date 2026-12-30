@@ -252,7 +252,11 @@
       main, [6, 14, 16, 34, 13, 34, 14, 40, 36], { highlightRows: hl, dateFormat: dfmt }), 'QA report');
 
     if (!lectureMode) addFindingSheets(XLSX, wb, ctx, dfmt);
-    if (!s.report || s.report.extraSheets !== false || !lectureMode) {
+    const ins = ctx.inspections || [];
+    if (ins.length || s.workStyle === 'inspections') root.AcadInspect.sheets(ins, ctx.ncrs || [], s).forEach((x) => XLSX.utils.book_append_sheet(wb, styledSheet(XLSX, x.head, x.rows, x.widths, { dateFormat: dfmt }), x.name));
+    // an officer who only inspects has no reporters to cover
+    const noReps = s.workStyle === 'inspections' && !(ctx.allReps || ctx.reps).some((r) => !r.archived);
+    if (!noReps && (!s.report || s.report.extraSheets !== false || !lectureMode)) {
       const use24 = !!s.time24;
       const repById = {}; ctx.reps.forEach((r) => { repById[r.id] = r; });
       const ncrById = {}; (ctx.ncrs || []).forEach((n) => { ncrById[n.id] = n; });
