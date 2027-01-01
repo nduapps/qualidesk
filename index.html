@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="theme-color" content="#1f4e79">
   <title>QualiDesk – Free quality assurance and NCR report app | Ndu Apps</title>
   <meta name="description" content="Do inspections with a score, collect reports from WhatsApp, raise non-conformance reports (NCRs) and get your QA report in Excel. Free, works offline.">
@@ -54,34 +55,6 @@
   <script src="js/phase5.js"></script>
   <script src="js/checklists.js"></script>
   <script src="js/inspect.js"></script>
-  <script>
-    // offline indicator
-    function netState() { document.getElementById('offline').hidden = navigator.onLine; }
-    addEventListener('online', netState); addEventListener('offline', netState); netState();
-
-    // service worker: offline use and the "New version available" banner
-    if ('serviceWorker' in navigator) {
-      var hadController = !!navigator.serviceWorker.controller; // false on the very first visit
-      addEventListener('load', function () {
-        navigator.serviceWorker.register('sw.js').then(function (reg) {
-          function offer(worker) {
-            var bar = document.getElementById('update');
-            bar.hidden = false;
-            document.getElementById('update-btn').onclick = function () { worker.postMessage('skipWaiting'); };
-          }
-          if (reg.waiting && hadController) offer(reg.waiting);
-          reg.addEventListener('updatefound', function () {
-            var w = reg.installing;
-            w.addEventListener('statechange', function () {
-              if (w.state === 'installed' && hadController) offer(w);
-            });
-          });
-          setInterval(function () { reg.update().catch(function () {}); }, 60 * 60 * 1000);
-        }).catch(function (e) { console.warn('Service worker not registered', e); });
-        var reloaded = false;
-        navigator.serviceWorker.addEventListener('controllerchange', function () { if (hadController && !reloaded) { reloaded = true; location.reload(); } });
-      });
-    }
-  </script>
+  <script src="js/boot.js"></script>
 </body>
 </html>

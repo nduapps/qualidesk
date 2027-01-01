@@ -362,9 +362,15 @@
       ov.hidden = false;
       document.body.classList.add('is-locked');
       const done = () => { ov.hidden = true; locked = false; lastActive = Date.now(); document.body.classList.remove('is-locked'); resolve(); };
+      // after 5 wrong tries, wait 1 minute, then 2, 4, 8 and at most 15 (kept when the app is closed)
+      const TK = 'acaddesk.pintries', tries = () => { try { return JSON.parse(localStorage.getItem(TK)) || { n: 0, until: 0 }; } catch (e) { return { n: 0, until: 0 }; } };
       const tryPin = async () => {
-        const pin = $('#lk-pin').value;
-        if (pin && await hashPin(pin, l.salt) === l.hash) done();
+        const pin = $('#lk-pin').value, tr = tries(), left = Math.min(tr.until - Date.now(), 15 * 60000);
+        if (left > 0) { $('#lk-msg').textContent = t('Too many wrong tries. Minutes to wait:') + ' ' + Math.ceil(left / 60000); $('#lk-pin').value = ''; return; }
+        if (!pin) return;
+        tr.n++; if (tr.n >= 5) tr.until = Date.now() + Math.min(15, 2 ** (tr.n - 5)) * 60000;
+        localStorage.setItem(TK, JSON.stringify(tr)); // counted before checking, so quick repeats cannot slip through
+        if (await hashPin(pin, l.salt) === l.hash) { localStorage.removeItem(TK); done(); }
         else { $('#lk-msg').textContent = t('Wrong PIN. Try again.'); $('#lk-pin').value = ''; $('#lk-pin').focus(); }
       };
       $('#lk-go').onclick = tryPin;
@@ -374,7 +380,7 @@
       else setTimeout(() => $('#lk-pin').focus(), 100);
       $('#lk-forgot').onclick = () => {
         $('#lk-msg').innerHTML = esc(t('The PIN cannot be recovered. To get back in, erase all QualiDesk data on this device, then restore your last backup file. Type ERASE to continue.')) + '<input id="lk-erase" aria-label="ERASE"><button class="btn danger small block" id="lk-erase-go">' + t('Erase this device') + '</button>';
-        $('#lk-erase-go').onclick = async () => { if ($('#lk-erase').value !== 'ERASE') return; await DB.wipe(); location.hash = '#/setup'; location.reload(); };
+        $('#lk-erase-go').onclick = async () => { if ($('#lk-erase').value !== 'ERASE') return; await DB.wipe(); localStorage.removeItem(TK); location.hash = '#/setup'; location.reload(); };
       };
     });
   }

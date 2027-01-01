@@ -8,11 +8,11 @@
 
   /* ---------- basics ---------- */
   function t(s) { const L = (window.ACAD_LANG || {})[(S && S.lang) || 'en'] || {}; return reporterText(L[s] || s); }
-  function term(k) { if (k === 'rep' && S) return R.reporterWord(S); return (S && S.terms && S.terms[k]) || k; }
+  function term(k) { return String((k === 'rep' && S ? R.reporterWord(S) : S && S.terms && S.terms[k]) || k).replace(/[<>"]/g, ''); }
   // The app's wording says "class rep"; swap in whoever sends this officer reports (course rep, lecturer, or "Reporter" for a mix).
   function reporterText(str) {
     if (!S || typeof str !== 'string' || !/class rep/i.test(str)) return str;
-    const w = R.reporterWord(S);
+    const w = term('rep');
     if (/^class rep$/i.test(w)) return str;
     const lowerWord = w.split(' ').map((x) => (x.length > 1 && x === x.toUpperCase() ? x : x.toLowerCase())).join(' ');
     return str.replace(/\b(class rep)(s?)\b/gi, (m, a, pl) => {
@@ -37,6 +37,14 @@
     el.textContent = msg; el.classList.add('show');
     clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.remove('show'), ms || 2800);
   }
+
+  let warnedAt = 0;
+  window.addEventListener('qualidesk-save-failed', (e) => {
+    if (Date.now() - warnedAt < 1500) return; // one message for one action
+    warnedAt = Date.now();
+    const full = e.detail && e.detail.name === 'QuotaExceededError';
+    setTimeout(() => toast(t(full ? 'NOT SAVED. This phone’s storage is full. Free some space, then try again.' : 'NOT SAVED. Something went wrong. Please try again.'), 9000), 50);
+  });
 
   async function saveSettings() { await DB.put('settings', S); }
 
@@ -1052,7 +1060,7 @@
       const i = S.institution;
       el.innerHTML = '<div class="card">' + inp('in-name', t('Institution name'), i.name) + inp('in-college', term('college') + ' ' + t('(optional)'), i.college) + inp('in-faculty', term('faculty') + ' ' + t('(optional)'), i.faculty) +
         inp('in-address', t('Address'), i.address) + inp('in-web', t('Website'), i.website) +
-        '<div class="fld"><span>' + t('Logo') + '</span>' + (i.logo ? '<img class="logo" src="' + i.logo + '" alt="' + t('Logo') + '">' : '<p class="muted small">' + t('No logo yet') + '</p>') +
+        '<div class="fld"><span>' + t('Logo') + '</span>' + (i.logo ? '<img class="logo" src="' + esc(i.logo) + '" alt="' + t('Logo') + '">' : '<p class="muted small">' + t('No logo yet') + '</p>') +
         '<div class="grid2"><label class="btn ghost filebtn">' + t('Choose logo') + '<input type="file" id="in-logo" accept="image/*" hidden></label>' + (i.logo ? '<button class="btn ghost" id="in-nologo">' + t('Remove logo') + '</button>' : '') + '</div></div>' +
         inp('of-name', t('Your name (shown on forms)'), (S.officer || {}).name) + inp('of-title', t('Your title'), (S.officer || {}).title) + saveBtn() + '</div>';
       $('#in-logo').onchange = async (e) => { const f = e.target.files[0]; if (!f) return; i.logo = await resizeImage(f, 400); await done('logo'); SETTINGS_FORMS.institution(el); };
@@ -1302,16 +1310,16 @@
         '<label class="btn ghost filebtn block">' + t('Choose backup file') + '<input type="file" id="rs-file" accept=".json,application/json" hidden></label></div>';
       const make = async (mode) => {
         try {
-          S.lastBackup = new Date().toISOString(); await saveSettings();
-          const data = await DB.exportAll();
+          const now = new Date().toISOString(), data = await DB.exportAll();
+          data.settings.forEach((x) => { x.lastBackup = now; });
           const payload = { app: 'QualiDesk', format: 1, version: CFG.APP_VERSION, createdAt: new Date().toISOString() };
           const pass = v('bk-pass');
           if (pass) Object.assign(payload, { encrypted: true }, await encrypt(JSON.stringify(data), pass)); else Object.assign(payload, { encrypted: false, data });
           const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
           const ws = (S.institution.faculty || '').replace(/[^\p{L}\p{N} ._-]+/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 40);
           const name = 'QualiDesk backup ' + (DB.WORKSPACE !== 'default' && ws ? ws + ' ' : '') + U.todayISO() + '.json';
-          await DB.log('Backup saved', pass ? 'password protected' : 'no password');
-          if (mode === 'share') await shareFile(blob, name, 'QualiDesk backup'); else download(blob, name);
+          if (mode === 'share') { if (await shareFile(blob, name, 'QualiDesk backup') === 'cancelled') { toast(t('Backup not saved. You closed the share screen.'), 5000); return; } } else download(blob, name);
+          S.lastBackup = now; await saveSettings(); await DB.log('Backup saved', pass ? 'password protected' : 'no password');
           SETTINGS_FORMS.backup(el);
         } catch (e) { toast(e.message || String(e), 5000); }
       };
@@ -1400,7 +1408,7 @@
       body = '<h1>' + t(E ? 'Your institution' : 'Your organisation') + '</h1>' + inp('wz-name', t(E ? 'Institution name' : 'Organisation name'), i.name, 'placeholder="' + t(E ? 'e.g. Example University' : 'e.g. Example Foods Ltd') + '"') + inp('wz-college', term('college') + ' ' + t('(optional)'), i.college, 'placeholder="' + t(E ? 'e.g. College of Health Sciences' : 'e.g. Head office or main site') + '"') +
         inp('wz-faculty', term('faculty') + ' ' + t('(optional)'), i.faculty, 'placeholder="' + t(E ? 'e.g. Faculty of Basic Clinical Sciences' : 'e.g. Operations division') + '"') +
         inp('wz-oname', t('Your name (shown on forms)'), (S.officer || {}).name) + inp('wz-otitle', t('Your title'), (S.officer || {}).title) +
-        '<label class="btn ghost filebtn block">' + (i.logo ? t('Change logo') : t('Add logo (optional)')) + '<input type="file" id="wz-logo" accept="image/*" hidden></label>' + (i.logo ? '<img class="logo" src="' + i.logo + '" alt="">' : '');
+        '<label class="btn ghost filebtn block">' + (i.logo ? t('Change logo') : t('Add logo (optional)')) + '<input type="file" id="wz-logo" accept="image/*" hidden></label>' + (i.logo ? '<img class="logo" src="' + esc(i.logo) + '" alt="">' : '');
     } else if (step === 2) {
       body = '<h1>' + t('Regional settings') + '</h1>' +
         '<label class="fld"><span>' + t('Date format') + '</span><select id="wz-df">' + ['DD/MM/YYYY', 'MM/DD/YYYY', 'YYYY-MM-DD', 'DD.MM.YYYY'].map((x) => '<option' + (x === S.dateFormat ? ' selected' : '') + '>' + x + '</option>').join('') + '</select></label>' +
@@ -1492,6 +1500,8 @@
       const hooks = (window.AcadApp && window.AcadApp.hooks) || {};
       if (hooks.beforeStart && S.setupDone) await hooks.beforeStart();
       route();
+      // ask the browser not to clear the records by itself when the phone runs low on space
+      if (S.setupDone && navigator.storage && navigator.storage.persist) navigator.storage.persisted().then((y) => y || navigator.storage.persist()).catch(() => {});
     } catch (e) {
       console.error(e);
       main().innerHTML = '<div class="card error"><h2>' + t('QualiDesk could not open its storage') + '</h2><p>' + esc(e.message || e) + '</p><p class="small">' + t('Private/incognito browsing can block storage. Open QualiDesk in a normal browser window.') + '</p></div>';

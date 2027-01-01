@@ -79,15 +79,43 @@
     return new Promise((resolve, reject) => { req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error); });
   }
 
+  // Every failed save is announced, so nothing looks saved when it is not (app.js shows the message).
+  function saveFailed(e) { try { root.dispatchEvent(new CustomEvent('qualidesk-save-failed', { detail: e })); } catch (x) { /* ignore */ } }
+
+  // Look through a whole backup before anything on the device is touched.
+  const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
+  function checkBackup(data) {
+    const stop = (why) => { throw new Error(why + ' Nothing was changed.'); };
+    if (!isObj(data) || !Array.isArray(data.settings) || !data.settings.length) stop('This backup file is not complete.');
+    const MUST = { weeks: ['statuses', isObj], ncrs: ['fields', isObj], inspections: ['items', Array.isArray] };
+    const unsafe = (o) => Array.isArray(o) ? o.some(unsafe) : isObj(o) && Object.keys(o).some((k) => k !== 'students' && (typeof o[k] === 'string' ? /^id$|Id$/.test(k) && /[<>"]/.test(o[k]) : unsafe(o[k]))); // student IDs are typed by people, so they may hold anything
+    const clean = {};
+    for (const s of STORES) {
+      const list = data[s] == null ? [] : data[s]; // backups made before a store existed hold nothing for it
+      if (!Array.isArray(list)) stop('This backup file is damaged.');
+      const seen = new Set();
+      for (const r of list) {
+        if (!isObj(r) || !(typeof r.id === 'string' ? r.id : Number.isFinite(r.id)) || seen.has(r.id)) stop('This backup file is damaged.');
+        if (MUST[s] && !MUST[s][1](r[MUST[s][0]])) stop('This backup file is damaged.');
+        if (unsafe(r)) stop('This backup file holds something QualiDesk did not make.');
+        seen.add(r.id);
+      }
+      clean[s] = list;
+    }
+    if (clean.settings.length !== 1 || clean.settings[0].id !== 'main') stop('This backup file is damaged.');
+    return clean;
+  }
+
   async function tx(store, mode, fn) {
     const db = await open();
     return new Promise((resolve, reject) => {
       const t = db.transaction(store, mode);
       let result;
-      Promise.resolve(fn(t.objectStore(store), t)).then((r) => { result = r; }, reject);
+      const fail = (e) => { if (mode === 'readwrite') saveFailed(e); reject(e); };
+      try { Promise.resolve(fn(t.objectStore([].concat(store)[0]), t)).then((r) => { result = r; }, fail); } catch (e) { fail(e); return; }
       t.oncomplete = () => resolve(result);
-      t.onerror = () => reject(t.error);
-      t.onabort = () => reject(t.error || new Error('Storage aborted (is the phone storage full?)'));
+      t.onerror = () => fail(t.error);
+      t.onabort = () => fail(t.error || new Error('Storage aborted (is the phone storage full?)'));
     });
   }
 
@@ -108,15 +136,16 @@
       for (const s of STORES) out[s] = await DB.all(s);
       return out;
     },
+    // All or nothing: one transaction, so a fault or a closed app leaves the old records as they were.
     async importAll(data) {
-      if (!data || !Array.isArray(data.settings) || !data.settings.length) throw new Error('This backup file is not complete. Nothing was changed.');
-      for (const s of STORES) {
-        if (!Array.isArray(data[s])) data[s] = []; // backups made before a store existed hold nothing for it
-        await DB.clear(s);
-        if (data[s].length) await DB.putMany(s, data[s]);
-      }
+      const clean = checkBackup(data);
+      await tx(STORES, 'readwrite', (first, t) => {
+        try {
+          for (const s of STORES) { const os = t.objectStore(s); os.clear(); clean[s].forEach((r) => os.put(r)); }
+        } catch (e) { t.abort(); throw e; }
+      });
     },
-    async wipe() { for (const s of STORES) await DB.clear(s); },
+    wipe: () => tx(STORES, 'readwrite', (first, t) => { STORES.forEach((s) => t.objectStore(s).clear()); }),
     // Remove every workspace and its names from this device (More > Privacy, data and about).
     async destroyAll() {
       const names = new Set(['acaddesk', DB_NAME]);

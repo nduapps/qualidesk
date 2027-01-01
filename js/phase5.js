@@ -258,7 +258,7 @@
 
   function rangePicker(id, from, to) {
     const s = S();
-    return '<div class="grid2"><label class="fld"><span>' + t('From') + '</span><input type="date" id="' + id + '-from" value="' + from + '"></label><label class="fld"><span>' + t('To') + '</span><input type="date" id="' + id + '-to" value="' + to + '"></label></div>' +
+    return '<div class="grid2"><label class="fld"><span>' + t('From') + '</span><input type="date" id="' + id + '-from" value="' + esc(from) + '"></label><label class="fld"><span>' + t('To') + '</span><input type="date" id="' + id + '-to" value="' + esc(to) + '"></label></div>' +
       '<div class="toolbar"><button class="btn small ghost" data-rng="term">' + t('This term') + '</button><button class="btn small ghost" data-rng="12w">' + t('Last 12 weeks') + '</button><button class="btn small ghost" data-rng="all">' + t('Everything') + '</button></div>';
   }
   async function defaultRange(kind) {

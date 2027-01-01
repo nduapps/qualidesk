@@ -14,6 +14,8 @@ Phase 1 includes: first-run set-up wizard, class rep register, editable report f
 
 `config.js` sets `PREMIUM_ENFORCED: false`, so there are no limits and no footer in Stage 1.
 
+Version 5.5.1: a restore is one database transaction after a full check of the file (js/db.js), failed saves are announced, and index.html has a Content-Security-Policy, so scripts must be files (js/boot.js), never inline.
+
 Version 5.5.0 adds inspections (js/inspect.js, js/checklists.js, IndexedDB version 5, store `inspections`): the officer answers a checklist Yes / No / N/A, gets a score and raises NCRs. `settings.workStyle` is `reports`, `inspections` or `both`; `settings.checklists` holds the owner's own checklists. The bottom menu has at most six buttons (Lectures and Exams share Teaching), and the More screen is grouped.
 
 Version 5.4.0 prepares the web launch: get.html (public page), privacy.html, delete-data.html, sitemap.xml, robots.txt, search titles and a link image. The version now lives in `js/version.js`, so updates never replace `config.js`. Delete all my data clears every workspace, not only the open one.

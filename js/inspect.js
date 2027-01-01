@@ -32,7 +32,7 @@
     const yes = items.filter((x) => x.a === 'yes').length, no = items.filter((x) => x.a === 'no').length, na = items.filter((x) => x.a === 'na').length;
     return { yes, no, na, open: items.length - yes - no - na, pct: yes + no ? Math.round(yes / (yes + no) * 100) : null };
   }
-  function pctText(p) { return p == null ? t('No score') : p + '%'; }
+  function pctText(p) { return p == null ? t('No score') : (+p || 0) + '%'; }
   function pctChip(p) { return '<span class="chip ' + (p == null ? 'chip-grey' : p >= 80 ? 'chip-green' : p >= 50 ? 'chip-amber' : 'chip-red') + '">' + pctText(p) + '</span>'; }
 
   function pickRow(x, mine) {
@@ -200,7 +200,7 @@
     main().innerHTML = '<a class="back" href="#/inspections">‹ ' + t('Inspections') + '</a><h1>' + esc(x.name) + '</h1>' +
       '<div class="card"><div class="big">' + pctText(x.score) + '</div><p class="muted">' + esc([x.place, x.department, fmt(x.date)].filter(Boolean).join(' · ')) + '</p>' +
       '<div class="chips"><span class="chip chip-green">' + s.yes + ' ' + t('Yes') + '</span><span class="chip chip-red">' + s.no + ' ' + t('No') + '</span><span class="chip chip-grey">' + s.na + ' ' + t('N/A') + '</span></div>' +
-      (prev ? '<p class="small muted">' + t('Last time here') + ': ' + prev.score + '% (' + esc(fmt(prev.date)) + ')</p>' : '') + '</div>' +
+      (prev ? '<p class="small muted">' + t('Last time here') + ': ' + pctText(prev.score) + ' (' + esc(fmt(prev.date)) + ')</p>' : '') + '</div>' +
       (bad.length ? '<div class="card"><h2>' + t('Problems') + '</h2><ul class="list">' + bad.map((it) => '<li>' + esc(it.q) + (it.note ? '<div class="small muted">' + esc(it.note) + '</div>' : '') + '</li>').join('') + '</ul>' +
         (ncrs.length ? '<div class="chips">' + ncrs.map((n) => '<a class="chip chip-amber" href="#/ncr/' + n.id + '">' + esc(n.ref) + ' · ' + esc(n.status) + '</a>').join('') + '</div>' : '') + '</div>' : '') +
       (x.notes ? '<div class="card"><h2>' + t('Notes') + '</h2><p>' + esc(x.notes) + '</p></div>' : '') +
